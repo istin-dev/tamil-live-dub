@@ -31,7 +31,7 @@ var TLD_DEFAULTS = {
   duck: 0.2,                  // original video volume while the dub speaks (0–1)
   dubVolume: 1,
   baseRate: 1.05,
-  maxRate: 1.45,              // max speed-up to fit a dub line into its time slot
+  maxRate: 1.6,             // max speed-up to fit a dub line into its time slot
   smartSync: true,            // slow the video slightly when the dub falls behind
   waitForDub: true,           // pause briefly if the next Tamil line isn't ready yet
   lookahead: 150,             // seconds of captions translated ahead of playback

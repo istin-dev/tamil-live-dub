@@ -41,6 +41,22 @@ function getAudio(text) {
   return p;
 }
 
+/* prefetch at most 3 at a time (free voice endpoints throttle bursts) */
+const pfQueue = [];
+let pfRunning = 0;
+function queuePrefetch(text) {
+  if (audioCache.has(cacheKey(text)) || inflight.has(cacheKey(text))) return;
+  pfQueue.push(text);
+  if (pfQueue.length > 12) pfQueue.shift();
+  pumpPrefetch();
+}
+function pumpPrefetch() {
+  while (pfRunning < 3 && pfQueue.length) {
+    pfRunning++;
+    getAudio(pfQueue.shift()).catch(() => {}).finally(() => { pfRunning--; pumpPrefetch(); });
+  }
+}
+
 /* ---------- offscreen player ---------- */
 let creating = null;
 async function ensureOffscreen() {
@@ -146,7 +162,7 @@ chrome.runtime.onMessage.addListener((m, sender, send) => {
       case 'listen':
         return tldListen(m.wav, m.ctx, S);
       case 'prefetch':
-        if (S.tts !== 'browser') getAudio(m.text).catch(() => {});
+        if (S.tts !== 'browser') queuePrefetch(m.text);
         return {};
       case 'speak':
         return speak(m, tabId, frameId);

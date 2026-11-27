@@ -144,12 +144,15 @@
     }
   }
 
+  // on = true → 0.85×, or a number = exact slow-down factor (e.g. 0.75)
   function setSlow(on) {
     const v = st.video;
     if (!v) return;
-    if (on && !st.slowed && S.smartSync) {
-      st.savedRate = v.playbackRate;
-      v.playbackRate = Math.max(0.5, st.savedRate * 0.85);
+    if (on && S.smartSync) {
+      const f = typeof on === 'number' ? Math.max(0.7, Math.min(1, on)) : 0.85;
+      if (!st.slowed) st.savedRate = v.playbackRate;
+      const target = Math.max(0.5, st.savedRate * f);
+      if (!st.slowed || target < v.playbackRate) v.playbackRate = target;
       st.slowed = true;
     } else if (!on && st.slowed) {
       v.playbackRate = st.savedRate;
@@ -285,10 +288,10 @@
     for (const c of cues) {
       if (
         cur &&
-        c.start - cur.end < 0.7 &&
-        cur.end - cur.start < 6.5 &&
+        c.start - cur.end < 0.5 &&
+        c.end - cur.start < 5 &&
         !/[.!?。]["')]?$/.test(cur.text) &&
-        cur.text.length + c.text.length < 220
+        cur.text.length + c.text.length < 150
       ) {
         cur.text += ' ' + c.text;
         cur.end = Math.max(cur.end, c.end);
@@ -449,9 +452,9 @@
 
     // prefetch voice for the next few ready lines
     let pf = 0;
-    for (let i = st.cursor; i < st.segs.length && pf < 3; i++) {
+    for (let i = st.cursor; i < st.segs.length && pf < 4; i++) {
       const s = st.segs[i];
-      if (s.start > t + 40) break;
+      if (s.start > t + 60) break;
       if (s.status === 'done' && !s.spoken && !s.pf && s.ta) { s.pf = true; pf++; send({ type: 'prefetch', text: s.ta }); }
     }
 
@@ -539,7 +542,8 @@
     while (st.cursor < st.segs.length) {
       const s = st.segs[st.cursor];
       if (s.spoken) { st.cursor++; continue; }
-      if (s.start > t + 0.05) break;
+      // start early by the measured voice start-up delay so speech lands on time
+      if (s.start > t + Math.min(0.8, st.latency || 0.15) * (v.playbackRate || 1)) break;
       if (t > s.end + 1.2 && !st.autoPaused) { s.spoken = true; st.cursor++; continue; }
       due = s;
       break;
@@ -583,6 +587,8 @@
     st.speakingId = id;
     st.speakingSeg = seg;
     st.speakDeadline = Date.now() + (slot * 2.5 + 15) * 1000;
+    st.speakSentAt = performance.now();
+    st.speakSlot = slot;
     send({ type: 'speak', id, text: seg.ta, slot }).then((r) => {
       if (!r.ok && st.speakingId === id) {
         st.speakingId = null;
@@ -590,6 +596,11 @@
         setStatus('Voice error: ' + r.error, true);
       }
     });
+    // keep the next lines' voice ready
+    for (let k = idx + 1, n = 0; k < st.segs.length && n < 2; k++) {
+      const s = st.segs[k];
+      if (s.status === 'done' && s.ta && !s.pf) { s.pf = true; n++; send({ type: 'prefetch', text: s.ta }); }
+    }
   }
 
   function onDubEvent(m) {
@@ -597,6 +608,16 @@
     if (m.event === 'started') {
       duck(true);
       if (st.video && st.video.paused && !st.autoPaused) send({ type: 'pause' });
+      // learn the voice start-up delay (moving average)
+      if (st.speakSentAt) {
+        const lat = (performance.now() - st.speakSentAt) / 1000;
+        st.latency = st.latency ? st.latency * 0.7 + lat * 0.3 : lat;
+        st.speakSentAt = 0;
+      }
+      // Tamil line longer than its slot even at max speed → slow the video just enough
+      if (st.mode !== 'live' && m.overflow > 0.25 && st.speakSlot > 0) {
+        setSlow(st.speakSlot / (st.speakSlot + m.overflow));
+      }
     } else if (m.event === 'ended') {
       st.speakingId = null;
       st.speakingSeg = null;
@@ -685,7 +706,7 @@
       live.queue.push({ ta: r.ta, tl: r.tl || '', seq });
       live.queue.sort((a, b) => a.seq - b.seq);
       while (live.queue.length > 3) live.queue.shift();
-      setStatus(`🎧 Live Listen · ${engineName(r.engine)}${live.rpm ? ` · ${Math.round(liveChunkMs(live) / 1000)}s clips` : ''}`);
+      setStatus(`🎧 Live Listen (no captions) · ~${Math.round((Date.now() - capturedAt) / 1000 + liveChunkMs(live) / 1000)}s behind · ${engineName(r.engine)}`);
       liveNext();
     } catch (e) {
       const m = /quota|rate|429|busy/i.test(e.message);

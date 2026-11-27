@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="ui.css" />
+  </head>
+  <body class="popup">
+    <header>
+      <div class="logo">த</div>
+      <div>
+        <h1>Tamil Live Dub</h1>
+        <p class="muted">தமிழ் நேரடி டப்பிங்</p>
+      </div>
+    </header>
+
+    <section class="card status">
+      <div id="statusText">Checking this tab…</div>
+      <div class="bar"><div id="bar"></div></div>
+    </section>
+
+    <button id="toggle" class="big">▶ Start Tamil dub</button>
+    <div id="warn" class="warn" hidden></div>
+
+    <section class="card">
+      <label>Voice style
+        <select data-key="style">
+          <option value="spoken">Spoken Tamil — like a YouTuber (best)</option>
+          <option value="tanglish">Tanglish — Tamil + English mix</option>
+          <option value="formal">Pure / formal Tamil</option>
+        </select>
+      </label>
+      <label>Voice
+        <select data-key="tts">
+          <option value="google-free">Google Tamil voice (free)</option>
+          <option value="browser">Browser / Windows voice (free)</option>
+          <option value="elevenlabs">ElevenLabs — most human (key)</option>
+          <option value="gcloud">Google Cloud Neural (key)</option>
+          <option value="openai">OpenAI voice (key)</option>
+        </select>
+      </label>
+      <label>Translator
+        <select data-key="translator">
+          <option value="auto">Auto (best available)</option>
+          <option value="gemini">Gemini AI — natural (free key)</option>
+          <option value="openai">OpenAI GPT (key)</option>
+          <option value="google">Google Translate (free, basic)</option>
+        </select>
+      </label>
+      <label>Subtitles
+        <select data-key="subtitleScript">
+          <option value="tamil">Tamil script</option>
+          <option value="tanglish">Tanglish (English letters)</option>
+          <option value="both">Both</option>
+        </select>
+      </label>
+    </section>
+
+    <section class="card">
+      <label class="row">Original volume while dubbing <b data-out="duck"></b></label>
+      <input type="range" min="0" max="1" step="0.05" data-key="duck" data-fmt="pct" />
+      <label class="row">Dub speed <b data-out="baseRate"></b></label>
+      <input type="range" min="0.8" max="1.4" step="0.05" data-key="baseRate" data-fmt="x" />
+      <label class="row">Dub volume <b data-out="dubVolume"></b></label>
+      <input type="range" min="0" max="1" step="0.05" data-key="dubVolume" data-fmt="pct" />
+      <label class="check"><input type="checkbox" data-key="showSubs" /> Show Tamil subtitles</label>
+      <label class="check"><input type="checkbox" data-key="smartSync" /> Smart sync (slow video slightly if dub is behind)</label>
+      <label class="check"><input type="checkbox" data-key="waitForDub" /> Wait for dub (brief pause if not ready)</label>
+      <label class="check"><input type="checkbox" data-key="autoStart" /> Auto-dub every YouTube video</label>
+    </section>
+
+    <footer>
+      <a href="#" id="openOptions">⚙ Settings &amp; API keys</a>
+      <span class="muted">Alt+Shift+D</span>
+    </footer>
+
+    <script src="settings.js"></script>
+    <script src="bind.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

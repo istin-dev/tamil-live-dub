@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Tamil Live Dub – Settings</title>
+    <link rel="stylesheet" href="ui.css" />
+  </head>
+  <body class="options">
+    <header>
+      <div class="logo">த</div>
+      <div>
+        <h1>Tamil Live Dub — Settings</h1>
+        <p class="muted">Keys are stored only in this browser (chrome.storage.local). Changes save automatically.</p>
+      </div>
+    </header>
+
+    <section class="card">
+      <h2>🧠 Translator (makes Tamil sound human)</h2>
+      <p class="hint">Recommended: a free Gemini key → <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a>. Without a key the free Google Translate fallback is used (more literal).</p>
+      <label>Translator
+        <select data-key="translator">
+          <option value="auto">Auto (Gemini → OpenAI → Google free)</option>
+          <option value="gemini">Gemini</option>
+          <option value="openai">OpenAI</option>
+          <option value="google">Google Translate (free)</option>
+        </select>
+      </label>
+      <div class="grid">
+        <label>Gemini API key <input type="password" data-key="geminiKey" placeholder="AIza…" /></label>
+        <label>Gemini model <input type="text" data-key="geminiModel" /></label>
+        <label>OpenAI API key <input type="password" data-key="openaiKey" placeholder="sk-…" /></label>
+        <label>OpenAI chat model <input type="text" data-key="openaiModel" /></label>
+      </div>
+      <label>Voice style
+        <select data-key="style">
+          <option value="spoken">Spoken Tamil — like a Tamil YouTuber</option>
+          <option value="tanglish">Tanglish — Tamil + English mix</option>
+          <option value="formal">Pure / formal Tamil</option>
+        </select>
+      </label>
+      <div class="inline">
+        <label>Test translation <input type="text" id="testText" value="Now let's train this PyTorch model on the GPU and check the accuracy." /></label>
+        <button id="testTranslate">Translate</button>
+      </div>
+      <div class="result" id="translateResult"></div>
+    </section>
+
+    <section class="card">
+      <h2>🔒 Never translate these words</h2>
+      <p class="hint">Comma or newline separated. Tech words, names and brands stay in English (e.g. "PyTorch model-ஐ train பண்ணலாம்"). CamelCase words, ACRONYMS, file names and code are protected automatically.</p>
+      <textarea data-key="keepTerms"></textarea>
+    </section>
+
+    <section class="card">
+      <h2>🎙 Voice</h2>
+      <label>Voice engine
+        <select data-key="tts">
+          <option value="google-free">Google Tamil voice (free)</option>
+          <option value="browser">Browser / Windows voice (free, needs Tamil voice installed)</option>
+          <option value="elevenlabs">ElevenLabs — most human (key)</option>
+          <option value="gcloud">Google Cloud Text-to-Speech Neural (key)</option>
+          <option value="openai">OpenAI TTS (key)</option>
+        </select>
+      </label>
+      <div class="grid">
+        <label>ElevenLabs API key <input type="password" data-key="elevenKey" /></label>
+        <label>ElevenLabs voice ID <input type="text" data-key="elevenVoice" /></label>
+        <label>ElevenLabs model <input type="text" data-key="elevenModel" /></label>
+        <label>Google Cloud TTS API key <input type="password" data-key="gcloudKey" /></label>
+        <label>Google Cloud voice name <input type="text" data-key="gcloudVoice" placeholder="ta-IN-Wavenet-A / ta-IN-Wavenet-B / ta-IN-Chirp3-HD-…" /></label>
+        <label>OpenAI TTS model <input type="text" data-key="openaiTtsModel" /></label>
+        <label>OpenAI voice <input type="text" data-key="openaiVoice" placeholder="nova, alloy, shimmer, coral…" /></label>
+        <label>Browser voice
+          <select data-key="browserVoice" id="browserVoice"><option value="">Auto (any Tamil voice)</option></select>
+        </label>
+      </div>
+      <div class="inline">
+        <label>Test voice <input type="text" id="voiceText" value="வணக்கம்! இன்னைக்கு நம்ம PyTorch model-ஐ GPU-ல train பண்ணலாம்." /></label>
+        <button id="testVoice">▶ Play</button>
+      </div>
+      <div class="result" id="voiceResult"></div>
+    </section>
+
+    <section class="card">
+      <h2>⏱ Sync &amp; audio</h2>
+      <div class="grid">
+        <div>
+          <label class="row">Original volume while dubbing <b data-out="duck"></b></label>
+          <input type="range" min="0" max="1" step="0.05" data-key="duck" data-fmt="pct" />
+        </div>
+        <div>
+          <label class="row">Dub volume <b data-out="dubVolume"></b></label>
+          <input type="range" min="0" max="1" step="0.05" data-key="dubVolume" data-fmt="pct" />
+        </div>
+        <div>
+          <label class="row">Normal dub speed <b data-out="baseRate"></b></label>
+          <input type="range" min="0.8" max="1.4" step="0.05" data-key="baseRate" data-fmt="x" />
+        </div>
+        <div>
+          <label class="row">Max speed-up to stay in sync <b data-out="maxRate"></b></label>
+          <input type="range" min="1" max="2" step="0.05" data-key="maxRate" data-fmt="x" />
+        </div>
+        <div>
+          <label class="row">Subtitle size <b data-out="subSize"></b></label>
+          <input type="range" min="14" max="44" step="1" data-key="subSize" data-fmt="px" />
+        </div>
+        <div>
+          <label>Subtitles
+            <select data-key="subtitleScript">
+              <option value="tamil">Tamil script</option>
+              <option value="tanglish">Tanglish (English letters)</option>
+              <option value="both">Both</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <label class="check"><input type="checkbox" data-key="showSubs" /> Show Tamil subtitles on the video</label>
+      <label class="check"><input type="checkbox" data-key="hideOriginalCaptions" /> Hide the original captions while dubbing</label>
+      <label class="check"><input type="checkbox" data-key="smartSync" /> Smart sync — slow the video slightly when the dub falls behind</label>
+      <label class="check"><input type="checkbox" data-key="waitForDub" /> Wait for dub — pause briefly if the next Tamil line isn't ready</label>
+      <label class="check"><input type="checkbox" data-key="autoStart" /> Auto-dub every YouTube video</label>
+    </section>
+
+    <section class="card">
+      <h2>🎧 Live Listen (videos without captions)</h2>
+      <p class="hint">Listens to the video's audio in ~6 second pieces, then transcribes + dubs with Gemini (or OpenAI). Has a few seconds of delay. Doesn't work on DRM sites (Netflix, Prime, Hotstar).</p>
+      <label class="check"><input type="checkbox" data-key="liveListen" /> Enable Live Listen when no captions are found</label>
+      <div class="grid">
+        <label>Chunk length (ms) <input type="number" min="3000" max="15000" step="500" data-key="liveChunk" /></label>
+        <label>OpenAI speech-to-text model <input type="text" data-key="openaiSttModel" /></label>
+      </div>
+    </section>
+
+    <section class="card">
+      <button id="reset">Reset all settings (keeps API keys)</button>
+    </section>
+
+    <script src="settings.js"></script>
+    <script src="bind.js"></script>
+    <script src="options.js"></script>
+  </body>
+</html>

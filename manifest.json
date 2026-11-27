@@ -1,0 +1,51 @@
+{
+  "manifest_version": 3,
+  "name": "Tamil Live Dub – தமிழ் நேரடி டப்பிங்",
+  "short_name": "Tamil Live Dub",
+  "version": "1.0.0",
+  "description": "Live Tamil / Tanglish voice dubbing for any video while it plays. Keeps tech words like PyTorch, GPU, API in English.",
+  "permissions": ["storage", "offscreen", "tts", "activeTab", "scripting"],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "action": {
+    "default_popup": "src/popup.html",
+    "default_title": "Tamil Live Dub",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "options_page": "src/options.html",
+  "commands": {
+    "toggle-dub": {
+      "suggested_key": { "default": "Alt+Shift+D" },
+      "description": "Start / stop Tamil dubbing on this tab"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["*://*.youtube.com/*", "*://*.youtube-nocookie.com/*"],
+      "js": ["src/yt-main.js"],
+      "world": "MAIN",
+      "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "matches": ["<all_urls>"],
+      "js": ["src/settings.js", "src/content.js"],
+      "css": ["src/overlay.css"],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ]
+}

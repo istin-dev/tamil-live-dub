@@ -653,17 +653,24 @@
       setStatus('Live Listen can’t capture this video’s audio (protected/DRM site).', true);
       return;
     }
-    const live = (st.live = { stream, queue: [], prev: [], seq: 0, stopped: false, ctx: new AudioContext() });
+    const live = (st.live = { stream, queue: [], prev: [], seq: 0, stopped: false, ctx: new AudioContext(), rpm: 0 });
     setStatus('🎧 Live Listen: listening…');
     while (st.active && st.live === live && !live.stopped) {
       if (st.video.paused) { await sleep(400); continue; }
       const tracks = live.stream.getAudioTracks();
       if (!tracks.length) { await sleep(500); continue; }
-      const blob = await recordFor(new MediaStream(tracks), S.liveChunk || 6000);
-      if (blob && !live.stopped) processChunk(live, blob, ++live.seq);
+      const blob = await recordFor(new MediaStream(tracks), liveChunkMs(live));
+      if (blob && !live.stopped) processChunk(live, blob, ++live.seq, Date.now());
     }
   }
-  async function processChunk(live, blob, seq) {
+  // Fit clip length to the API's requests-per-minute limit (free Gemini ≈ 5/min → ~13 s clips)
+  function liveChunkMs(live) {
+    const base = S.liveChunk || 6000;
+    const usesGemini = S.geminiKey && S.translator !== 'openai';
+    const rpm = usesGemini ? Number(S.geminiRpm) || live.rpm : 0;
+    return rpm ? Math.min(30000, Math.max(base, Math.ceil((60000 / rpm) * 1.1))) : base;
+  }
+  async function processChunk(live, blob, seq, capturedAt) {
     try {
       const audio = await live.ctx.decodeAudioData(await blob.arrayBuffer());
       const { wav, rms } = await toWav16k(audio);
@@ -671,15 +678,19 @@
       const title = document.title.replace(/\s*-\s*YouTube\s*$/, '');
       const r = await send({ type: 'listen', wav, ctx: { title, previous: live.prev.slice(-3) } });
       if (!r.ok) throw new Error(r.error);
+      if (r.rpm) live.rpm = r.rpm;
       if (live.stopped || !r.ta || !r.ta.trim()) return;
+      if (Date.now() - capturedAt > liveChunkMs(live) * 2 + 20000) return; // too late to be useful
       live.prev.push({ source: r.source || '', tamil: r.ta });
       live.queue.push({ ta: r.ta, tl: r.tl || '', seq });
       live.queue.sort((a, b) => a.seq - b.seq);
       while (live.queue.length > 3) live.queue.shift();
-      setStatus(`🎧 Live Listen · ${engineName(r.engine)}`);
+      setStatus(`🎧 Live Listen · ${engineName(r.engine)}${live.rpm ? ` · ${Math.round(liveChunkMs(live) / 1000)}s clips` : ''}`);
       liveNext();
     } catch (e) {
-      setStatus('Live Listen error: ' + e.message, true);
+      const m = /quota|rate|429|busy/i.test(e.message);
+      if (m) live.rpm = live.rpm || 5;
+      setStatus(m ? '🎧 ' + e.message + ' — slowing down…' : 'Live Listen error: ' + e.message, true);
     }
   }
   function liveNext() {

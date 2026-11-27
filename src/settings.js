@@ -14,6 +14,7 @@ var TLD_DEFAULTS = {
   // API keys / models (stored locally in your browser only)
   geminiKey: '',
   geminiModel: 'gemini-2.5-flash',
+  geminiRpm: 0,               // requests/minute limit; 0 = auto-detect from Google's quota errors
   openaiKey: '',
   openaiModel: 'gpt-4o-mini',
   openaiTtsModel: 'gpt-4o-mini-tts',

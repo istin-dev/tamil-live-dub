@@ -28,6 +28,8 @@
       <div class="grid">
         <label>Gemini API key <input type="password" data-key="geminiKey" placeholder="AIza…" /></label>
         <label>Gemini model <input type="text" data-key="geminiModel" /></label>
+        <label>Gemini requests / minute (0 = auto-detect) <input type="number" min="0" max="2000" step="1" data-key="geminiRpm" /></label>
+        <label class="hint" style="margin-top:22px">Free tier is ~5/min for gemini-2.5-flash. Try <b>gemini-2.5-flash-lite</b> for a higher free limit.</label>
         <label>OpenAI API key <input type="password" data-key="openaiKey" placeholder="sk-…" /></label>
         <label>OpenAI chat model <input type="text" data-key="openaiModel" /></label>
       </div>

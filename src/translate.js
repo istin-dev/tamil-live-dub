@@ -51,7 +51,30 @@ function tldPickEngine(s) {
   return s.translator;
 }
 
-async function tldGemini(s, system, parts) {
+/* ---------- Gemini rate limiter (free tier = few requests/minute) ---------- */
+const tldGem = { times: [], learned: 0, cooldownUntil: 0 };
+const tldSleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function tldGeminiRpm(s) {
+  return Number(s.geminiRpm) > 0 ? Number(s.geminiRpm) : tldGem.learned || 0;
+}
+
+async function tldGeminiSlot(s) {
+  for (;;) {
+    const now = Date.now();
+    if (now < tldGem.cooldownUntil) { await tldSleep(tldGem.cooldownUntil - now); continue; }
+    const rpm = tldGeminiRpm(s);
+    tldGem.times = tldGem.times.filter((t) => now - t < 60000);
+    if (rpm && tldGem.times.length >= rpm) { await tldSleep(60000 - (now - tldGem.times[0]) + 250); continue; }
+    tldGem.times.push(now);
+    return;
+  }
+}
+
+class TldQuotaError extends Error {}
+
+async function tldGemini(s, system, parts, attempt = 0) {
+  await tldGeminiSlot(s);
   const model = s.geminiModel || 'gemini-2.5-flash';
   const body = {
     systemInstruction: { parts: [{ text: system }] },
@@ -68,6 +91,16 @@ async function tldGemini(s, system, parts) {
     }
   );
   const j = await r.json().catch(() => ({}));
+  if (r.status === 429) {
+    const msg = String(j.error?.message || '');
+    const limit = +(msg.match(/limit:\s*(\d+)/) || [])[1];
+    const retry = +(msg.match(/retry in\s*([\d.]+)\s*s/i) || [])[1] || 10;
+    if (limit) tldGem.learned = limit;
+    tldGem.cooldownUntil = Date.now() + retry * 1000 + 300;
+    if (/per\s*day|PerDay/i.test(msg)) throw new TldQuotaError('Gemini daily free quota used up — try again tomorrow, switch model, or add an OpenAI key');
+    if (attempt < 2) return tldGemini(s, system, parts, attempt + 1);
+    throw new TldQuotaError('Gemini free quota busy (' + (limit || '?') + ' requests/min)');
+  }
   if (!r.ok) throw new Error('Gemini: ' + (j.error?.message || r.status));
   const text = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
   return tldParseJSONLoose(text);
@@ -206,8 +239,21 @@ function tldB64ToBlob(b64, mime) {
 
 /* Live Listen: audio clip (WAV base64) -> Tamil dub line */
 async function tldListen(wavB64, ctx, s) {
-  const wantRoman = s.subtitleScript !== 'tamil';
   if (s.geminiKey && s.translator !== 'openai') {
+    try {
+      return await tldListenGemini(wavB64, ctx, s);
+    } catch (e) {
+      if (!(e instanceof TldQuotaError) || !s.openaiKey) throw e;
+      // Gemini out of quota → fall through to OpenAI
+    }
+  }
+  if (s.openaiKey) return tldListenOpenAI(wavB64, ctx, s);
+  throw new Error('Live Listen needs a Gemini or OpenAI API key (Settings)');
+}
+
+async function tldListenGemini(wavB64, ctx, s) {
+  const wantRoman = s.subtitleScript !== 'tamil';
+  {
     const system =
       tldBuildSystem(s, wantRoman) +
       `\nYou receive a short audio clip cut from a live video. Transcribe the speech, then dub it into Tamil following the rules. The clip may start or end mid-sentence; use previous_lines for continuity and do not repeat what was already dubbed. If there is no speech (music/silence/noise) return empty strings.
@@ -216,9 +262,15 @@ Return ONLY JSON: {"source":"...","ta":"..."${wantRoman ? ',"tl":"..."' : ''}}`;
       { inline_data: { mime_type: 'audio/wav', data: wavB64 } },
       { text: JSON.stringify({ video_title: ctx?.title || '', previous_lines: ctx?.previous || [] }) }
     ]);
-    return { engine: 'gemini', source: String(out.source || ''), ta: String(out.ta || ''), tl: String(out.tl || '') };
+    return {
+      engine: 'gemini', rpm: tldGeminiRpm(s),
+      source: String(out.source || ''), ta: String(out.ta || ''), tl: String(out.tl || '')
+    };
   }
-  if (s.openaiKey) {
+}
+
+async function tldListenOpenAI(wavB64, ctx, s) {
+  {
     const fd = new FormData();
     fd.append('file', tldB64ToBlob(wavB64, 'audio/wav'), 'clip.wav');
     fd.append('model', s.openaiSttModel || 'gpt-4o-mini-transcribe');
@@ -231,8 +283,7 @@ Return ONLY JSON: {"source":"...","ta":"..."${wantRoman ? ',"tl":"..."' : ''}}`;
     if (!r.ok) throw new Error('OpenAI STT: ' + (j.error?.message || r.status));
     const src = String(j.text || '').trim();
     if (!src) return { source: '', ta: '', tl: '' };
-    const t = await tldTranslateBatch([src], ctx, s);
+    const t = await tldTranslateBatch([src], ctx, { ...s, translator: 'openai' });
     return { engine: t.engine, source: src, ...t.lines[0] };
   }
-  throw new Error('Live Listen needs a Gemini or OpenAI API key (Settings)');
 }
